@@ -20,9 +20,10 @@ or modify their own listings. This mixed public-read / scoped-write permission
 model is more representative of real marketplace platforms than a simple 
 "isolate by organization" pattern.
 
-So far only the public-read half is built (`GET /api/providers/profiles/`); 
-the owner-scoped write endpoints for `ProviderProfile` and `Service` don't 
-exist yet — see Roadmap.
+Both halves are now built: public read (`GET /api/providers/profiles/`) plus
+owner-scoped writes — a user can only create a `ProviderProfile` if their
+account has `role='provider'`, can only ever have one, and can only update
+their own profile or the services under it.
 
 **Core entities:**
 - `User` — custom user model with a `client` / `provider` role
@@ -104,9 +105,8 @@ If Docker isn't available, Postgres 16 and Redis installed directly (e.g.
 - [x] Frontend: routed app (react-router) with the full search → book → confirm
       flow — browse providers, view a provider's services and open slots, book a
       slot, register/log in, review bookings
-- [ ] Provider-owner write endpoints (create/update `ProviderProfile` and `Service`, 
-      scoped to the owning user) — the permission model the README architecture 
-      section describes isn't implemented yet, only the public-read side is
+- [x] Provider-owner write endpoints (create/update `ProviderProfile` and `Service`, 
+      scoped to the owning user, gated on `role='provider'`)
 - [ ] Real test coverage — only the booking-concurrency test exists; `users` and 
       `providers` still have the default empty Django test stubs, and `factory_boy` 
       isn't used anywhere despite being in `requirements/local.txt`
