@@ -51,8 +51,9 @@ their own profile or the services under it.
 
 **Infrastructure**
 - Docker + docker-compose for local development
-- NGINX as reverse proxy
-- AWS (ECS Fargate, RDS, S3, CloudFront), provisioned with Terraform
+- AWS backend deploy via Terraform (`infra/`): ALB + ECS Fargate + RDS,
+  cost-minimized (public subnets, no NAT Gateway, single-AZ `db.t4g.micro`).
+  Frontend hosting (S3 + CloudFront) not built yet — see Roadmap.
 - GitHub Actions for CI/CD
 
 **Testing**
@@ -127,8 +128,15 @@ silently report `Ran 0 tests` instead of actually running the suite.
       slot having passed; provider `avg_rating` recomputed on each new review
 - [x] Review system frontend — leave a review from "My bookings" once a
       slot's time has passed, and browse a provider's reviews on their detail page
+- [x] AWS deployment via Terraform (`infra/`) — VPC, ALB, ECS Fargate, RDS,
+      ECR, IAM/SSM for secrets. Deliberately cost-minimized: public subnets
+      instead of a NAT Gateway, single-AZ `db.t4g.micro`. Also fixed two
+      settings that were hardcoded and would've broken a real deploy:
+      `DEBUG` was always `True`, and `ALLOWED_HOSTS` was always empty
+      (would reject every request once the app has a real hostname)
+- [ ] Frontend hosting (S3 + CloudFront) — Terraform only covers the
+      backend so far
 - [ ] AI-powered semantic provider search
-- [ ] AWS deployment via Terraform
 
 ## Author
 
