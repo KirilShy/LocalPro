@@ -125,8 +125,8 @@ silently report `Ran 0 tests` instead of actually running the suite.
 - [x] Review system (`GET/POST /api/reviews/`, filterable by `?provider=<id>`) —
       one review per booking, gated on the client owning the booking and its
       slot having passed; provider `avg_rating` recomputed on each new review
-- [ ] Review system frontend (leave a review from "My bookings", show reviews
-      on the provider detail page — backend only so far)
+- [x] Review system frontend — leave a review from "My bookings" once a
+      slot's time has passed, and browse a provider's reviews on their detail page
 - [ ] AI-powered semantic provider search
 - [ ] AWS deployment via Terraform
 

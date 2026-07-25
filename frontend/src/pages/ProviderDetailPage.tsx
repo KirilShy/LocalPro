@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getProvider, getAvailability, type ProviderProfile, type Service, type Availability } from "../api/providers";
 import { createBooking } from "../api/bookings";
+import { getReviews, type Review } from "../api/reviews";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProviderDetailPage() {
@@ -22,12 +23,19 @@ export default function ProviderDetailPage() {
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
 
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+
   useEffect(() => {
     if (!id) return;
     getProvider(id)
       .then(setProvider)
       .catch(() => setError("Could not load this provider."))
       .finally(() => setLoading(false));
+    getReviews(id)
+      .then(setReviews)
+      .catch(() => setReviews([]))
+      .finally(() => setReviewsLoading(false));
   }, [id]);
 
   const selectService = (service: Service) => {
@@ -149,6 +157,23 @@ export default function ProviderDetailPage() {
           )}
         </div>
       )}
+
+      <h2 style={{ fontSize: "1.1rem", marginTop: "2rem" }}>Reviews</h2>
+      {reviewsLoading && <p className="empty-state">Loading reviews…</p>}
+      {!reviewsLoading && reviews.length === 0 && (
+        <p className="empty-state">No reviews yet.</p>
+      )}
+      <div className="review-list">
+        {reviews.map((r) => (
+          <div key={r.id} className="card review-row">
+            <span className="rating">
+              {"★".repeat(r.rating)}
+              {"☆".repeat(5 - r.rating)}
+            </span>
+            {r.comment && <p>{r.comment}</p>}
+          </div>
+        ))}
+      </div>
     </>
   );
 }

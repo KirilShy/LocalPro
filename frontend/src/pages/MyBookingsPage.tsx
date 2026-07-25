@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { getMyBookings, type Booking } from "../api/bookings";
+import type { Review } from "../api/reviews";
+import ReviewForm from "../components/ReviewForm";
 
 export default function MyBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -22,6 +24,10 @@ export default function MyBookingsPage() {
     return `${date}, ${startTime} – ${endTime}`;
   };
 
+  const handleReviewed = (bookingId: number, review: Review) => {
+    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, review } : b)));
+  };
+
   return (
     <>
       <div className="page-header">
@@ -35,17 +41,34 @@ export default function MyBookingsPage() {
         <p className="empty-state">No bookings yet — go find a provider.</p>
       )}
 
-      {bookings.map((b) => (
-        <div key={b.id} className="card booking-row">
-          <div>
-            <h4>{b.service_title}</h4>
-            <p>
-              {b.provider_name} · {formatRange(b)}
-            </p>
+      {bookings.map((b) => {
+        const isPast = new Date(b.end_time) < new Date();
+        return (
+          <div key={b.id} className="card booking-row">
+            <div className="booking-row-top">
+              <div>
+                <h4>{b.service_title}</h4>
+                <p>
+                  {b.provider_name} · {formatRange(b)}
+                </p>
+              </div>
+              <span className={`status-pill status-${b.status}`}>{b.status}</span>
+            </div>
+
+            {isPast && b.review && (
+              <p className="booking-review">
+                {"★".repeat(b.review.rating)}
+                {"☆".repeat(5 - b.review.rating)}
+                {b.review.comment && ` — ${b.review.comment}`}
+              </p>
+            )}
+
+            {isPast && !b.review && (
+              <ReviewForm bookingId={b.id} onSubmitted={(review) => handleReviewed(b.id, review)} />
+            )}
           </div>
-          <span className={`status-pill status-${b.status}`}>{b.status}</span>
-        </div>
-      ))}
+        );
+      })}
     </>
   );
 }

@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from reviews.serializers import ReviewSerializer
 from .models import Booking
 
 
@@ -15,11 +16,13 @@ class BookingSerializer(serializers.ModelSerializer):
     end_time = serializers.DateTimeField(
         source='availability.end_time', read_only=True
     )
+    review = ReviewSerializer(read_only=True)
 
     class Meta:
         model = Booking
         fields = [
             'id', 'availability', 'status', 'created_at',
             'provider_name', 'service_title', 'start_time', 'end_time',
+            'review',
         ]
         read_only_fields = ['status', 'created_at']

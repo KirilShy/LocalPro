@@ -1,4 +1,5 @@
 import apiClient from "./client";
+import type { Review } from "./reviews";
 
 export interface Booking {
   id: number;
@@ -9,6 +10,7 @@ export interface Booking {
   service_title: string;
   start_time: string;
   end_time: string;
+  review: Review | null;
 }
 
 export async function createBooking(availabilityId: number): Promise<Booking> {

@@ -31,4 +31,4 @@ class MyBookingsView(generics.ListAPIView):
     def get_queryset(self):
         return Booking.objects.filter(
             client=self.request.user
-        ).select_related('availability__provider', 'availability__service').order_by('-created_at')
+        ).select_related('availability__provider', 'availability__service', 'review').order_by('-created_at')
