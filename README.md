@@ -33,7 +33,10 @@ their own profile or the services under it.
 - `Booking` — links a client to an availability slot; created through a
   concurrency-safe service (`select_for_update()`) so two clients can't
   double-book the same slot
-- `Review` *(planned)* — client feedback tied to a completed booking
+- `Review` — client feedback tied to a completed booking (one per booking); a
+  booking counts as "completed" once its slot's `end_time` has passed, since
+  there's no separate booking-status lifecycle yet. Creating a review
+  recomputes and stores the provider's `avg_rating`.
 
 ## Tech stack
 
@@ -119,7 +122,11 @@ silently report `Ran 0 tests` instead of actually running the suite.
 - [x] CI/CD pipeline (GitHub Actions) — backend tests against a real Postgres
       service container, frontend lint + type-check + build, and a check that
       the production Dockerfile still builds; runs on every push/PR to `main`
-- [ ] Review system
+- [x] Review system (`GET/POST /api/reviews/`, filterable by `?provider=<id>`) —
+      one review per booking, gated on the client owning the booking and its
+      slot having passed; provider `avg_rating` recomputed on each new review
+- [ ] Review system frontend (leave a review from "My bookings", show reviews
+      on the provider detail page — backend only so far)
 - [ ] AI-powered semantic provider search
 - [ ] AWS deployment via Terraform
 

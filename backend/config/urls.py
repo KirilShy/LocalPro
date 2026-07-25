@@ -29,4 +29,5 @@ urlpatterns = [
     path("api/users/", include("users.urls")),
     path("api/bookings/", include("bookings.urls")),
     path("api/providers/", include("providers.urls")),
+    path("api/reviews/", include("reviews.urls")),
 ]
