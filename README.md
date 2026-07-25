@@ -86,6 +86,12 @@ If Docker isn't available, Postgres 16 and Redis installed directly (e.g.
 `brew install postgresql@16 redis`) work fine too — just match the 
 `DB_*` values in `.env` to whatever's running locally.
 
+Running `manage.py` from the repo root (`python backend/manage.py ...`) works
+fine for `migrate`/`runserver`, but **not** for `test` — Django's test
+discovery resolves relative to the current working directory, so run that one
+from inside `backend/` (`cd backend && python manage.py test`), or it will
+silently report `Ran 0 tests` instead of actually running the suite.
+
 ## Roadmap
 
 - [x] Custom User model with role-based access
@@ -110,10 +116,12 @@ If Docker isn't available, Postgres 16 and Redis installed directly (e.g.
 - [x] Real test coverage — `factory_boy` factories for `User`/`ProviderProfile`/
       `Service`/`Availability`, plus tests for registration, login, the provider-owner
       permission matrix, and booking creation/listing (29 tests total)
+- [x] CI/CD pipeline (GitHub Actions) — backend tests against a real Postgres
+      service container, frontend lint + type-check + build, and a check that
+      the production Dockerfile still builds; runs on every push/PR to `main`
 - [ ] Review system
 - [ ] AI-powered semantic provider search
 - [ ] AWS deployment via Terraform
-- [ ] CI/CD pipeline
 
 ## Author
 
