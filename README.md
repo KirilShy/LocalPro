@@ -107,9 +107,9 @@ If Docker isn't available, Postgres 16 and Redis installed directly (e.g.
       slot, register/log in, review bookings
 - [x] Provider-owner write endpoints (create/update `ProviderProfile` and `Service`, 
       scoped to the owning user, gated on `role='provider'`)
-- [ ] Real test coverage — only the booking-concurrency test exists; `users` and 
-      `providers` still have the default empty Django test stubs, and `factory_boy` 
-      isn't used anywhere despite being in `requirements/local.txt`
+- [x] Real test coverage — `factory_boy` factories for `User`/`ProviderProfile`/
+      `Service`/`Availability`, plus tests for registration, login, the provider-owner
+      permission matrix, and booking creation/listing (29 tests total)
 - [ ] Review system
 - [ ] AI-powered semantic provider search
 - [ ] AWS deployment via Terraform
