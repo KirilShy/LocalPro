@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework import status
 
@@ -34,6 +37,26 @@ class CreateBookingViewTests(APITestCase):
         self.client.force_authenticate(client_user)
         response = self.client.post("/api/bookings/create/", {"availability_id": 999999})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_malformed_id_is_a_400(self):
+        self.client.force_authenticate(UserFactory(role="client"))
+        for body in ({}, {"availability_id": "abc"}):
+            response = self.client.post("/api/bookings/create/", body)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_rejects_slot_that_has_started(self):
+        now = timezone.now()
+        slot = AvailabilityFactory(start_time=now - timedelta(minutes=5), end_time=now + timedelta(minutes=55))
+        self.client.force_authenticate(UserFactory(role="client"))
+        response = self.client.post("/api/bookings/create/", {"availability_id": slot.id})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Booking.objects.count(), 0)
+
+    def test_provider_cannot_book_own_slot(self):
+        slot = AvailabilityFactory()
+        self.client.force_authenticate(slot.provider.user)
+        response = self.client.post("/api/bookings/create/", {"availability_id": slot.id})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
 class MyBookingsViewTests(APITestCase):

@@ -3,6 +3,10 @@ from reviews.serializers import ReviewSerializer
 from .models import Booking
 
 
+class CreateBookingSerializer(serializers.Serializer):
+    availability_id = serializers.IntegerField(min_value=1)
+
+
 class BookingSerializer(serializers.ModelSerializer):
     provider_name = serializers.CharField(
         source='availability.provider.business_name', read_only=True

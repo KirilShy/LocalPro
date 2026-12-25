@@ -1,5 +1,14 @@
-from django.db import models
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
+from django.db import models
+from django.db.models import F, Func, Q
+
+
+class TsTzRange(Func):
+    function = 'TSTZRANGE'
+    output_field = DateTimeRangeField()
+
 
 class Availability(models.Model):
     provider = models.ForeignKey(
@@ -20,6 +29,22 @@ class Availability(models.Model):
         ordering = ['start_time']
         indexes = [
             models.Index(fields=['service', 'start_time', "is_booked"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_time__gt=F('start_time')),
+                name='availability_ends_after_it_starts',
+            ),
+            # A provider is one person: two slots of theirs may touch but never
+            # overlap, whichever service they are for. Checking this in Python
+            # would let two simultaneous requests both pass.
+            ExclusionConstraint(
+                name='availability_no_overlap_per_provider',
+                expressions=[
+                    (TsTzRange('start_time', 'end_time', RangeBoundary()), RangeOperators.OVERLAPS),
+                    ('provider', RangeOperators.EQUAL),
+                ],
+            ),
         ]
 
     def __str__(self):

@@ -1,8 +1,13 @@
-from rest_framework.test import APITestCase
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework import status
+from rest_framework.test import APITestCase
 
 from users.factories import UserFactory, ProviderUserFactory
 from .factories import ProviderProfileFactory, ServiceFactory, AvailabilityFactory
+from .models import Availability
 
 
 class ProviderProfileModelTests(APITestCase):
@@ -118,3 +123,91 @@ class AvailabilityListTests(APITestCase):
         response = self.client.get("/api/providers/availability/", {"service": service_a.id})
         ids = [slot["id"] for slot in response.data]
         self.assertEqual(ids, [slot_a.id])
+
+    def test_excludes_past_slots(self):
+        slot = AvailabilityFactory()
+        Availability.objects.filter(pk=slot.pk).update(
+            start_time=timezone.now() - timedelta(hours=2), end_time=timezone.now() - timedelta(hours=1)
+        )
+        self.assertEqual(self.client.get("/api/providers/availability/").data, [])
+
+    def test_rejects_a_service_filter_that_is_not_an_id(self):
+        response = self.client.get("/api/providers/availability/", {"service": "abc"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class AvailabilityCreateTests(APITestCase):
+    def setUp(self):
+        self.service = ServiceFactory()
+        self.start = timezone.now() + timedelta(days=1)
+
+    def publish(self, start=None, minutes=60, service=None):
+        start = start or self.start
+        return self.client.post("/api/providers/availability/", {
+            "service": (service or self.service).id,
+            "start_time": start.isoformat(),
+            "end_time": (start + timedelta(minutes=minutes)).isoformat(),
+        })
+
+    def test_provider_publishes_a_slot(self):
+        self.client.force_authenticate(self.service.provider.user)
+        response = self.publish()
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["provider"], self.service.provider.id)
+        self.assertFalse(response.data["is_booked"])
+
+    def test_requires_authentication(self):
+        self.assertEqual(self.publish().status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_client_role_cannot_publish(self):
+        self.client.force_authenticate(UserFactory(role="client"))
+        self.assertEqual(self.publish().status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_provider_cannot_publish_for_someone_elses_service(self):
+        self.client.force_authenticate(ProviderProfileFactory().user)
+        self.assertEqual(self.publish().status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Availability.objects.count(), 0)
+
+    def test_rejects_past_and_backwards_slots(self):
+        self.client.force_authenticate(self.service.provider.user)
+        past = self.publish(start=timezone.now() - timedelta(hours=1))
+        backwards = self.publish(minutes=-30)
+        self.assertEqual(past.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(backwards.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_rejects_overlap_across_services_but_allows_back_to_back(self):
+        self.client.force_authenticate(self.service.provider.user)
+        other_service = ServiceFactory(provider=self.service.provider)
+        self.assertEqual(self.publish().status_code, status.HTTP_201_CREATED)
+        overlapping = self.publish(start=self.start + timedelta(minutes=30), service=other_service)
+        adjacent = self.publish(start=self.start + timedelta(minutes=60), service=other_service)
+        self.assertEqual(overlapping.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(adjacent.status_code, status.HTTP_201_CREATED)
+
+    def test_database_itself_refuses_overlap(self):
+        slot = AvailabilityFactory(service=self.service)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            AvailabilityFactory(service=self.service, start_time=slot.start_time + timedelta(minutes=10))
+
+
+class AvailabilityDeleteTests(APITestCase):
+    def delete(self, slot):
+        return self.client.delete(f"/api/providers/availability/{slot.id}/")
+
+    def test_owner_can_withdraw_an_open_slot(self):
+        slot = AvailabilityFactory()
+        self.client.force_authenticate(slot.provider.user)
+        self.assertEqual(self.delete(slot).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Availability.objects.exists())
+
+    def test_booked_slot_stays(self):
+        slot = AvailabilityFactory(is_booked=True)
+        self.client.force_authenticate(slot.provider.user)
+        self.assertEqual(self.delete(slot).status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Availability.objects.exists())
+
+    def test_other_provider_gets_404(self):
+        slot = AvailabilityFactory()
+        self.client.force_authenticate(ProviderProfileFactory().user)
+        self.assertEqual(self.delete(slot).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(Availability.objects.exists())

@@ -89,7 +89,9 @@ export default function ProviderDetailPage() {
           <h1 style={{ margin: "0.4rem 0 0.2rem" }}>{provider.business_name}</h1>
           <span className="location">{provider.location}</span>
         </div>
-        <span className="rating">★ {Number(provider.avg_rating).toFixed(1)}</span>
+        {Number(provider.avg_rating) > 0 && (
+          <span className="rating">★ {Number(provider.avg_rating).toFixed(1)}</span>
+        )}
       </div>
 
       {provider.bio && <p>{provider.bio}</p>}
@@ -100,7 +102,16 @@ export default function ProviderDetailPage() {
           <div
             key={service.id}
             className={`card service-row ${selectedService?.id === service.id ? "selected" : ""}`}
+            role="button"
+            tabIndex={0}
+            aria-pressed={selectedService?.id === service.id}
             onClick={() => selectService(service)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                selectService(service);
+              }
+            }}
           >
             <div>
               <h4>{service.title}</h4>

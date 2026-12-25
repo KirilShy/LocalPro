@@ -4,7 +4,8 @@ from .views import (
     ProviderProfileDetailView,
     ServiceListCreateView,
     ServiceDetailView,
-    AvailabilityListView,
+    AvailabilityListCreateView,
+    AvailabilityDeleteView,
 )
 
 urlpatterns = [
@@ -12,5 +13,6 @@ urlpatterns = [
     path('profiles/<int:pk>/', ProviderProfileDetailView.as_view(), name='provider_profile_detail'),
     path('services/', ServiceListCreateView.as_view(), name='service_list_create'),
     path('services/<int:pk>/', ServiceDetailView.as_view(), name='service_detail'),
-    path('availability/', AvailabilityListView.as_view(), name='availability_list'),
+    path('availability/', AvailabilityListCreateView.as_view(), name='availability_list'),
+    path('availability/<int:pk>/', AvailabilityDeleteView.as_view(), name='availability_delete'),
 ]
