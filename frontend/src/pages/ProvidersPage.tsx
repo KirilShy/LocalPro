@@ -34,7 +34,9 @@ export default function ProvidersPage() {
             <h3>{p.business_name}</h3>
             <span className="location">{p.location}</span>
             <p className="bio">{p.bio}</p>
-            <span className="rating">★ {Number(p.avg_rating).toFixed(1)}</span>
+            {Number(p.avg_rating) > 0 && (
+              <span className="rating">★ {Number(p.avg_rating).toFixed(1)}</span>
+            )}
           </Link>
         ))}
       </div>

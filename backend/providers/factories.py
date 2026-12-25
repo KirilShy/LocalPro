@@ -33,5 +33,6 @@ class AvailabilityFactory(factory.django.DjangoModelFactory):
 
     provider = factory.SelfAttribute("service.provider")
     service = factory.SubFactory(ServiceFactory)
-    start_time = factory.LazyFunction(lambda: timezone.now() + timedelta(days=1))
-    end_time = factory.LazyFunction(lambda: timezone.now() + timedelta(days=1, hours=1))
+    # One slot per hour, because a provider's slots can't overlap.
+    start_time = factory.Sequence(lambda n: timezone.now() + timedelta(days=1, hours=n))
+    end_time = factory.LazyAttribute(lambda slot: slot.start_time + timedelta(hours=1))

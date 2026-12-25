@@ -1,144 +1,77 @@
 # LocalPro
 
-A two-sided marketplace connecting local service providers (coaches, tutors, 
-repair technicians, etc.) with clients who search for and book them.
+A marketplace where people find local service providers and book a time. Django REST API, React client, PostgreSQL, and Terraform for AWS.
 
-Built as a portfolio project to demonstrate backend architecture, API design, 
-and cloud deployment practices — not just CRUD.
+I built it to be read. My client work is private, so this is the project that shows how I model data, handle concurrency, test and deploy. There is a short write-up at [kiril.pl/work/localpro](https://kiril.pl/work/localpro/).
 
-## Status
+## What to look at first
 
-🚧 **In active development.** This is a work-in-progress capstone project. 
-Current focus: core data model, authentication, and permission architecture.
+**Two people can't book the same slot.** [`bookings/services.py`](backend/bookings/services.py) locks the slot's row with `select_for_update()`, checks it and marks it taken in one transaction. [A test](backend/bookings/tests/test_booking_concurrency.py) runs two bookings at once in separate threads against a real PostgreSQL and expects exactly one to succeed.
 
-## Architecture
+**A provider can't be in two places.** [An exclusion constraint](backend/providers/models.py) makes PostgreSQL refuse overlapping slots for one provider, across all their services. A check in Python would let two simultaneous requests both pass.
 
-LocalPro is a two-sided marketplace, not a simple multi-tenant SaaS. Provider 
-profiles and services are meant to be **publicly readable** (anyone can search 
-and browse, even unauthenticated), while only the owning provider can create 
-or modify their own listings. This mixed public-read / scoped-write permission 
-model is more representative of real marketplace platforms than a simple 
-"isolate by organization" pattern.
+**Public to read, private to change.** Anyone can browse without an account. Only providers can publish, and only their own profile, services and slots. The [permission classes](backend/providers/permissions.py) and serializers enforce this in the API, and the tests try to get around it.
 
-Both halves are now built: public read (`GET /api/providers/profiles/`) plus
-owner-scoped writes — a user can only create a `ProviderProfile` if their
-account has `role='provider'`, can only ever have one, and can only update
-their own profile or the services under it.
+## How it fits together
 
-**Core entities:**
-- `User` — custom user model with a `client` / `provider` role
-- `ProviderProfile` — public business profile, one-to-one with a provider user
-- `Service` — a bookable offering belonging to a provider
-- `Availability` — a bookable time slot for a provider's service
-- `Booking` — links a client to an availability slot; created through a
-  concurrency-safe service (`select_for_update()`) so two clients can't
-  double-book the same slot
-- `Review` — client feedback tied to a completed booking (one per booking); a
-  booking counts as "completed" once its slot's `end_time` has passed, since
-  there's no separate booking-status lifecycle yet. Creating a review
-  recomputes and stores the provider's `avg_rating`.
-
-## Tech stack
-
-**Backend**
-- Django + Django REST Framework
-- PostgreSQL
-- JWT authentication (SimpleJWT), with rotating refresh tokens
-- Celery + Redis for async tasks (booking reminders, notifications)
-
-**Frontend**
-- React + TypeScript (Vite)
-
-**Infrastructure**
-- Docker + docker-compose for local development
-- AWS backend deploy via Terraform (`infra/`): ALB + ECS Fargate + RDS,
-  cost-minimized (public subnets, no NAT Gateway, single-AZ `db.t4g.micro`).
-  Frontend hosting (S3 + CloudFront) not built yet — see Roadmap.
-- GitHub Actions for CI/CD
-
-**Testing**
-- pytest-django + factory_boy (backend)
-- Jest + React Testing Library (frontend)
-- Playwright for end-to-end coverage of the core search → book → confirm flow
-
-**Docs**
-- drf-spectacular (OpenAPI/Swagger)
-
-## Local development
-
-```bash
-git clone https://github.com/KirilShy/LocalPro.git
-cd LocalPro
-python -m venv venv
-source venv/bin/activate       # venv\Scripts\activate on Windows
-pip install -r backend/requirements/local.txt
-
-cp .env.example .env           # then fill in SECRET_KEY and DB_* values
-docker compose up -d db redis  # starts Postgres + Redis (backend is also
-                                # dockerized, but --reload workflows are
-                                # smoother running Django from the venv below)
-
-python backend/manage.py migrate
-python backend/manage.py runserver
-
-cd frontend
-npm install
-npm run dev                    # http://localhost:5173
+```mermaid
+erDiagram
+    User ||--o| ProviderProfile : "has, if a provider"
+    ProviderProfile ||--o{ Service : offers
+    Service ||--o{ Availability : "has slots"
+    Availability ||--o| Booking : "taken by"
+    User ||--o{ Booking : makes
+    Booking ||--o| Review : "gets, once it has ended"
 ```
 
-If Docker isn't available, Postgres 16 and Redis installed directly (e.g. 
-`brew install postgresql@16 redis`) work fine too — just match the 
-`DB_*` values in `.env` to whatever's running locally.
+| Part | Built with |
+|---|---|
+| API | Django 5.2, Django REST Framework, JWT with rotating refresh tokens |
+| Web app | React 19, TypeScript, Vite |
+| Database | PostgreSQL 16 |
+| Infrastructure | Terraform: VPC, load balancer, ECS Fargate, RDS |
+| CI | Tests on PostgreSQL, missing-migration check, web app build, Docker build, Terraform validation |
 
-Running `manage.py` from the repo root (`python backend/manage.py ...`) works
-fine for `migrate`/`runserver`, but **not** for `test` — Django's test
-discovery resolves relative to the current working directory, so run that one
-from inside `backend/` (`cd backend && python manage.py test`), or it will
-silently report `Ran 0 tests` instead of actually running the suite.
+## Run it
 
-## Roadmap
+You need Python 3.12, Node.js 22 and Docker (for PostgreSQL).
 
-- [x] Custom User model with role-based access
-- [x] Provider profile and service models (schema only — see write endpoints below)
-- [x] JWT authentication
-- [x] Registration flow
-- [x] Postgres + Redis via docker-compose for local development
-- [x] Backend containerized (production Dockerfile, included in docker-compose)
-- [x] Concurrency-safe booking creation (`select_for_update()`), covered by a threaded test
-- [x] Provider list endpoint (public read: `GET /api/providers/profiles/`)
-- [x] React frontend scaffolded (Vite + TS), talking to the API over JWT
-- [x] Booking creation returns serialized data (`BookingSerializer`) instead of a
-      raw model instance
-- [x] Availability endpoints — public list, filterable by service (`GET
-      /api/providers/availability/?service=<id>`)
-- [x] My-bookings endpoint (`GET /api/bookings/mine/`)
-- [x] Frontend: routed app (react-router) with the full search → book → confirm
-      flow — browse providers, view a provider's services and open slots, book a
-      slot, register/log in, review bookings
-- [x] Provider-owner write endpoints (create/update `ProviderProfile` and `Service`, 
-      scoped to the owning user, gated on `role='provider'`)
-- [x] Real test coverage — `factory_boy` factories for `User`/`ProviderProfile`/
-      `Service`/`Availability`, plus tests for registration, login, the provider-owner
-      permission matrix, and booking creation/listing (29 tests total)
-- [x] CI/CD pipeline (GitHub Actions) — backend tests against a real Postgres
-      service container, frontend lint + type-check + build, and a check that
-      the production Dockerfile still builds; runs on every push/PR to `main`
-- [x] Review system (`GET/POST /api/reviews/`, filterable by `?provider=<id>`) —
-      one review per booking, gated on the client owning the booking and its
-      slot having passed; provider `avg_rating` recomputed on each new review
-- [x] Review system frontend — leave a review from "My bookings" once a
-      slot's time has passed, and browse a provider's reviews on their detail page
-- [x] AWS deployment via Terraform (`infra/`) — VPC, ALB, ECS Fargate, RDS,
-      ECR, IAM/SSM for secrets. Deliberately cost-minimized: public subnets
-      instead of a NAT Gateway, single-AZ `db.t4g.micro`. Also fixed two
-      settings that were hardcoded and would've broken a real deploy:
-      `DEBUG` was always `True`, and `ALLOWED_HOSTS` was always empty
-      (would reject every request once the app has a real hostname)
-- [ ] Frontend hosting (S3 + CloudFront) — Terraform only covers the
-      backend so far
-- [ ] AI-powered semantic provider search
+```bash
+git clone https://github.com/KirilShy/LocalPro.git && cd LocalPro
+cp .env.example .env
+docker compose up -d db
+
+python -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r backend/requirements/local.txt
+cd backend
+python manage.py migrate
+python manage.py seed_demo        # demo providers, slots and accounts
+python manage.py runserver        # API docs: http://localhost:8000/api/docs/
+```
+
+In a second terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev                       # http://localhost:5173
+```
+
+Run the tests from `backend/` with `python manage.py test`.
+
+## Deploying to AWS
+
+[`infra/`](infra/) describes the backend on AWS, with a step-by-step guide and a cost estimate. It is sized for a demo: public subnets without a NAT gateway and a single-zone `db.t4g.micro`. That saves most of the monthly cost, and gives up private networking for the containers and failover for the database.
+
+The load balancer serves plain HTTP. A certificate and an HTTPS listener are needed before real users.
+
+## Not built
+
+- Provider screens in the web app. Providers publish through the API for now.
+- Payments, cancellations and notifications.
+- Hosting for the web app.
 
 ## Author
 
-Built by [Kiril](https://kiril.pl) — Backend Developer & IT Administrator, 
-AWS Certified AI Practitioner.
+[Kiril Shynkarenko](https://kiril.pl), software engineer and founder of [Cyfroład](https://xn--cyfroad-rjb.pl/en).

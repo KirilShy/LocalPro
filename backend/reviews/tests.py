@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -13,12 +12,14 @@ from .models import Review
 class ReviewListCreateTests(APITestCase):
     def _completed_booking(self, client_user=None, provider=None):
         client_user = client_user or UserFactory(role="client")
-        past_start = timezone.now() - timedelta(days=2)
-        kwargs = {"start_time": past_start, "end_time": past_start + timedelta(hours=1)}
-        if provider:
-            kwargs["service"] = ServiceFactory(provider=provider)
+        kwargs = {"service": ServiceFactory(provider=provider)} if provider else {}
         availability = AvailabilityFactory(**kwargs)
         booking = create_booking(client_user, availability.id)
+        # Only future slots can be booked, so book first and then let time pass.
+        availability.start_time -= timedelta(days=60)
+        availability.end_time -= timedelta(days=60)
+        availability.save(update_fields=["start_time", "end_time"])
+        booking.refresh_from_db()
         return booking, client_user
 
     def _upcoming_booking(self, client_user=None):
